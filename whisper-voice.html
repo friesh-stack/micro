@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f0f0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Whisper Spracheingabe</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --border: #2e2e2e;
+    --amber: #f5a623;
+    --amber-dim: rgba(245,166,35,0.12);
+    --amber-glow: rgba(245,166,35,0.25);
+    --text: #e8e4dc;
+    --text-dim: #7a7570;
+    --red: #e05252;
+    --green: #52c87a;
+    --radius: 16px;
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    -webkit-tap-highlight-color: transparent;
+    overflow: hidden;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  .logo span {
+    color: var(--amber);
+    font-style: italic;
+    font-weight: 300;
+  }
+
+  .settings-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text-dim);
+    cursor: pointer;
+    padding: 8px 12px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  .settings-btn:active { background: var(--surface2); }
+
+  /* LANG SELECTOR */
+  .lang-bar {
+    display: flex;
+    gap: 8px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .lang-bar::-webkit-scrollbar { display: none; }
+
+  .lang-chip {
+    flex-shrink: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--text-dim);
+    cursor: pointer;
+    padding: 6px 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    transition: all 0.15s;
+  }
+  .lang-chip.active {
+    background: var(--amber-dim);
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+  .lang-chip:active { opacity: 0.7; }
+
+  /* TRANSCRIPT AREA */
+  .transcript-wrap {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 12px;
+    opacity: 0.35;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .placeholder-icon {
+    font-size: 48px;
+    opacity: 0.5;
+  }
+
+  .placeholder p {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 300;
+    font-size: 16px;
+    color: var(--text-dim);
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* RESULT CARD */
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    animation: slideIn 0.25s ease-out;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-text {
+    padding: 16px;
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 300;
+    line-height: 1.6;
+    color: var(--text);
+    min-height: 60px;
+    outline: none;
+    white-space: pre-wrap;
+    word-break: break-word;
+    cursor: text;
+  }
+  .result-text:focus {
+    background: var(--surface2);
+  }
+
+  .result-actions {
+    display: flex;
+    border-top: 1px solid var(--border);
+  }
+
+  .action-btn {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    padding: 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.15s;
+  }
+  .action-btn + .action-btn {
+    border-left: 1px solid var(--border);
+  }
+  .action-btn:active {
+    background: var(--surface2);
+    color: var(--text);
+  }
+  .action-btn.copy-btn:active { color: var(--green); }
+  .action-btn.del-btn:active { color: var(--red); }
+
+  .copied-flash {
+    color: var(--green) !important;
+  }
+
+  /* RECORD CONTROLS */
+  .controls {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--bg);
+  }
+
+  .timer {
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    height: 16px;
+  }
+  .timer.active { color: var(--red); }
+
+  .record-btn {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s;
+    background: var(--surface);
+    box-shadow: 0 0 0 6px var(--surface2), 0 0 0 7px var(--border);
+  }
+  .record-btn:active { transform: scale(0.93); }
+
+  .record-btn .inner {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--amber);
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .record-btn.recording .inner {
+    background: var(--red);
+    border-radius: 12px;
+    width: 32px;
+    height: 32px;
+    box-shadow: 0 0 24px rgba(224,82,82,0.5);
+  }
+
+  .record-btn.loading .inner {
+    background: var(--amber);
+    animation: pulse 0.8s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.9); }
+  }
+
+  .ripple {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 2px solid var(--red);
+    animation: ripple 1.2s ease-out infinite;
+    opacity: 0;
+  }
+  @keyframes ripple {
+    0%   { opacity: 0.6; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.6); }
+  }
+
+  .status-text {
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+    text-align: center;
+    height: 16px;
+  }
+  .status-text.error { color: var(--red); }
+
+  /* FALLBACK BUTTON */
+  .fallback-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s;
+  }
+  .fallback-btn:active { background: var(--border); color: var(--text); }
+
+  /* HTTPS WARNING */
+  .https-warning {
+    background: rgba(224,82,82,0.1);
+    border: 1px solid rgba(224,82,82,0.3);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 11px;
+    color: #e08080;
+    line-height: 1.6;
+    display: none;
+  }
+  .https-warning.show { display: block; }
+
+  /* MODAL (Settings) */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    display: flex;
+    align-items: flex-end;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-radius: 20px 20px 0 0;
+    padding: 24px 20px 40px;
+    width: 100%;
+    transform: translateY(100%);
+    transition: transform 0.25s cubic-bezier(0.4,0,0.2,1);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .modal-overlay.open .modal {
+    transform: translateY(0);
+  }
+
+  .modal-title {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .field label {
+    display: block;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .field input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .field input:focus { border-color: var(--amber); }
+
+  .save-btn {
+    background: var(--amber);
+    border: none;
+    border-radius: 12px;
+    color: #0f0f0f;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 14px;
+    width: 100%;
+    transition: opacity 0.15s;
+  }
+  .save-btn:active { opacity: 0.8; }
+
+  .hint {
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+  .hint a { color: var(--amber); text-decoration: none; }
+
+  /* WAVEFORM DOTS */
+  .wave {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .wave.active { opacity: 1; }
+  .wave-dot {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--red);
+    animation: wave 0.8s ease-in-out infinite;
+  }
+  .wave-dot:nth-child(1) { animation-delay: 0s; }
+  .wave-dot:nth-child(2) { animation-delay: 0.1s; }
+  .wave-dot:nth-child(3) { animation-delay: 0.2s; }
+  .wave-dot:nth-child(4) { animation-delay: 0.3s; }
+  .wave-dot:nth-child(5) { animation-delay: 0.4s; }
+  .wave-dot:nth-child(6) { animation-delay: 0.3s; }
+  .wave-dot:nth-child(7) { animation-delay: 0.2s; }
+  @keyframes wave {
+    0%, 100% { height: 4px; }
+    50% { height: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Whisper <span>Sprache</span></div>
+  <button class="settings-btn" onclick="openSettings()">⚙ API-Key</button>
+</header>
+
+<div class="lang-bar">
+  <button class="lang-chip active" data-lang="de" onclick="setLang(this)">🇩🇪 Deutsch</button>
+  <button class="lang-chip" data-lang="en" onclick="setLang(this)">🇬🇧 English</button>
+  <button class="lang-chip" data-lang="it" onclick="setLang(this)">🇮🇹 Italiano</button>
+  <button class="lang-chip" data-lang="" onclick="setLang(this)">🌐 Auto</button>
+</div>
+
+<div class="transcript-wrap" id="transcriptWrap">
+  <div class="placeholder" id="placeholder">
+    <div class="placeholder-icon">🎙</div>
+    <p>Halte den roten Knopf<br>und sprich</p>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="timer" id="timer"></div>
+  <button class="record-btn" id="recordBtn" onclick="toggleRecord()">
+    <div class="ripple" id="ripple" style="display:none"></div>
+    <div class="inner" id="recordInner"></div>
+  </button>
+  <div style="display:flex;align-items:center;gap:12px;height:20px">
+    <div class="wave" id="wave">
+      <div class="wave-dot"></div><div class="wave-dot"></div><div class="wave-dot"></div>
+      <div class="wave-dot"></div><div class="wave-dot"></div><div class="wave-dot"></div>
+      <div class="wave-dot"></div>
+    </div>
+  </div>
+  <div class="status-text" id="statusText">Mikrofon antippen zum Aufnehmen</div>
+
+  <div class="https-warning" id="httpsWarning">
+    ⚠ Mikrofon nur über HTTPS verfügbar. Nutze den Upload-Button ↓ oder öffne die App via GitHub Pages.
+  </div>
+
+  <!-- Hidden native audio input -->
+  <input type="file" id="audioFileInput" accept="audio/*" capture="microphone"
+    style="display:none" onchange="handleAudioFile(event)">
+
+  <button class="fallback-btn" onclick="document.getElementById('audioFileInput').click()">
+    🎤 Natives Aufnahme-Menü (Fallback)
+  </button>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeOnOverlay(event)">
+  <div class="modal">
+    <div class="modal-title">Einstellungen</div>
+    <div class="field">
+      <label>OpenAI API-Key</label>
+      <input type="password" id="apiKeyInput" placeholder="sk-..." autocomplete="off" spellcheck="false">
+    </div>
+    <p class="hint">
+      API-Key von <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a> — wird nur lokal auf deinem Gerät gespeichert.<br><br>
+      Kosten: ~0,006 $ pro Minute Spracheingabe (Whisper-1).
+    </p>
+    <button class="save-btn" onclick="saveKey()">Speichern & Schließen</button>
+  </div>
+</div>
+
+<script>
+// STATE
+let mediaRecorder = null;
+let audioChunks = [];
+let isRecording = false;
+let isLoading = false;
+let timerInterval = null;
+let recordStart = null;
+let selectedLang = 'de';
+let results = [];
+
+// INIT
+const apiKey = () => localStorage.getItem('whisper_api_key') || '';
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (!apiKey()) {
+    setTimeout(openSettings, 600);
+  }
+  // Detect file:// protocol — microphone won't work
+  if (location.protocol === 'file:') {
+    document.getElementById('httpsWarning').classList.add('show');
+    document.getElementById('statusText').textContent = 'Fallback-Modus: Natives Aufnahme-Menü nutzen';
+  }
+});
+
+// LANGUAGE
+function setLang(el) {
+  document.querySelectorAll('.lang-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  selectedLang = el.dataset.lang;
+}
+
+// SETTINGS
+function openSettings() {
+  document.getElementById('apiKeyInput').value = apiKey();
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function saveKey() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  if (val) localStorage.setItem('whisper_api_key', val);
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+function closeOnOverlay(e) {
+  if (e.target === document.getElementById('modalOverlay'))
+    document.getElementById('modalOverlay').classList.remove('open');
+}
+
+// RECORD TOGGLE
+async function toggleRecord() {
+  if (isLoading) return;
+  if (!apiKey()) { openSettings(); return; }
+  if (isRecording) {
+    stopRecording();
+  } else {
+    await startRecording();
+  }
+}
+
+async function startRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+
+    // Prefer webm/opus for Whisper compatibility; fall back to default
+    const mimeType = ['audio/webm;codecs=opus','audio/webm','audio/ogg','audio/mp4','']
+      .find(m => !m || MediaRecorder.isTypeSupported(m));
+    mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+
+    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+    mediaRecorder.onstop = () => { stream.getTracks().forEach(t => t.stop()); transcribe(); };
+    mediaRecorder.start(200);
+
+    isRecording = true;
+    recordStart = Date.now();
+    setRecordingUI(true);
+
+  } catch(err) {
+    const isHttps = location.protocol === 'https:';
+    if (!isHttps) {
+      document.getElementById('httpsWarning').classList.add('show');
+      setStatus('HTTPS fehlt → Fallback-Button nutzen', true);
+    } else {
+      setStatus('Mikrofon-Zugriff verweigert – bitte in Einstellungen erlauben', true);
+    }
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && isRecording) {
+    mediaRecorder.stop();
+    isRecording = false;
+    setRecordingUI(false);
+    setLoadingUI(true);
+  }
+}
+
+// TIMER
+function startTimer() {
+  timerInterval = setInterval(() => {
+    const s = Math.floor((Date.now() - recordStart) / 1000);
+    const mm = String(Math.floor(s/60)).padStart(2,'0');
+    const ss = String(s%60).padStart(2,'0');
+    document.getElementById('timer').textContent = mm + ':' + ss;
+  }, 500);
+  document.getElementById('timer').classList.add('active');
+}
+function stopTimer() {
+  clearInterval(timerInterval);
+  document.getElementById('timer').textContent = '';
+  document.getElementById('timer').classList.remove('active');
+}
+
+// UI STATES
+function setRecordingUI(on) {
+  const btn = document.getElementById('recordBtn');
+  const wave = document.getElementById('wave');
+  const ripple = document.getElementById('ripple');
+  if (on) {
+    btn.classList.add('recording');
+    wave.classList.add('active');
+    ripple.style.display = 'block';
+    setStatus('Aufnahme läuft …');
+    startTimer();
+  } else {
+    btn.classList.remove('recording');
+    wave.classList.remove('active');
+    ripple.style.display = 'none';
+    stopTimer();
+  }
+}
+
+function setLoadingUI(on) {
+  isLoading = on;
+  const btn = document.getElementById('recordBtn');
+  if (on) {
+    btn.classList.add('loading');
+    setStatus('Transkribiere …');
+  } else {
+    btn.classList.remove('loading');
+    setStatus('Mikrofon antippen zum Aufnehmen');
+  }
+}
+
+function setStatus(msg, isErr=false) {
+  const el = document.getElementById('statusText');
+  el.textContent = msg;
+  el.className = 'status-text' + (isErr ? ' error' : '');
+}
+
+// WHISPER API
+async function transcribe() {
+  const chunks = [...audioChunks];
+  if (!chunks.length) { setLoadingUI(false); return; }
+
+  const mimeType = chunks[0].type || 'audio/webm';
+  const ext = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'mp4' : 'webm';
+  const blob = new Blob(chunks, { type: mimeType });
+
+  const form = new FormData();
+  form.append('file', blob, `rec.${ext}`);
+  form.append('model', 'whisper-1');
+  if (selectedLang) form.append('language', selectedLang);
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + apiKey() },
+      body: form
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const text = (data.text || '').trim();
+    if (text) addResult(text);
+    else setStatus('Kein Text erkannt', true);
+
+  } catch(err) {
+    setStatus('Fehler: ' + err.message, true);
+    if (err.message.includes('401')) setTimeout(openSettings, 800);
+  } finally {
+    setLoadingUI(false);
+  }
+}
+
+// ADD RESULT CARD
+function addResult(text) {
+  const placeholder = document.getElementById('placeholder');
+  if (placeholder) placeholder.remove();
+
+  const wrap = document.getElementById('transcriptWrap');
+  const id = 'r_' + Date.now();
+
+  const card = document.createElement('div');
+  card.className = 'result-card';
+  card.id = id;
+  card.innerHTML = `
+    <div class="result-text" contenteditable="true" spellcheck="true">${escHtml(text)}</div>
+    <div class="result-actions">
+      <button class="action-btn copy-btn" onclick="copyResult('${id}')">📋 Kopieren</button>
+      <button class="action-btn copy-btn" onclick="copyWhatsApp('${id}')">💬 WhatsApp</button>
+      <button class="action-btn del-btn" onclick="deleteResult('${id}')">✕</button>
+    </div>`;
+
+  wrap.appendChild(card);
+  card.scrollIntoView({ behavior: 'smooth', block: 'end' });
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function getCardText(id) {
+  return document.getElementById(id)?.querySelector('.result-text')?.innerText?.trim() || '';
+}
+
+async function copyResult(id) {
+  const text = getCardText(id);
+  if (!text) return;
+  await navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+  const btn = document.getElementById(id).querySelector('.copy-btn');
+  btn.textContent = '✓ Kopiert!';
+  btn.classList.add('copied-flash');
+  setTimeout(() => { btn.textContent = '📋 Kopieren'; btn.classList.remove('copied-flash'); }, 1800);
+}
+
+async function copyWhatsApp(id) {
+  const text = getCardText(id);
+  if (!text) return;
+  // Copy to clipboard then try to open WhatsApp
+  await navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+  // On mobile, WhatsApp share
+  if (navigator.share) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch(e) {}
+  }
+  window.open('whatsapp://send?text=' + encodeURIComponent(text));
+}
+
+function deleteResult(id) {
+  document.getElementById(id)?.remove();
+  if (!document.querySelector('.result-card')) {
+    document.getElementById('transcriptWrap').innerHTML =
+      `<div class="placeholder" id="placeholder">
+        <div class="placeholder-icon">🎙</div>
+        <p>Halte den roten Knopf<br>und sprich</p>
+      </div>`;
+  }
+}
+
+// NATIVE FILE INPUT HANDLER
+async function handleAudioFile(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (!apiKey()) { openSettings(); return; }
+
+  setLoadingUI(true);
+  const form = new FormData();
+  form.append('file', file, file.name || 'recording.m4a');
+  form.append('model', 'whisper-1');
+  if (selectedLang) form.append('language', selectedLang);
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + apiKey() },
+      body: form
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    const text = (data.text || '').trim();
+    if (text) addResult(text);
+    else setStatus('Kein Text erkannt', true);
+  } catch(err) {
+    setStatus('Fehler: ' + err.message, true);
+    if (err.message.includes('401')) setTimeout(openSettings, 800);
+  } finally {
+    setLoadingUI(false);
+    event.target.value = '';
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+}
+</script>
+</body>
+</html>
